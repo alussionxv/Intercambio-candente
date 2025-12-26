@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Empyre Singles</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{
+  --red:#b00020;
+  --dark:#0b0b0b;
+  --card:#141414;
+}
+body{
+  margin:0;
+  font-family:-apple-system, BlinkMacSystemFont, sans-serif;
+  background:var(--dark);
+  color:#fff;
+}
+.screen{
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.box{
+  background:var(--card);
+  border:1px solid #300;
+  border-radius:14px;
+  padding:24px;
+  width:90%;
+  max-width:420px;
+  box-shadow:0 0 30px rgba(176,0,32,.25);
+}
+h1{
+  text-align:center;
+  color:var(--red);
+  letter-spacing:3px;
+  margin-bottom:5px;
+}
+h2{
+  text-align:center;
+  font-weight:300;
+  margin-top:0;
+  opacity:.85;
+}
+input,button,select{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border-radius:10px;
+  border:1px solid #400;
+  background:#000;
+  color:#fff;
+  font-size:15px;
+}
+button{
+  background:var(--red);
+  border:none;
+  font-weight:600;
+}
+button.secondary{
+  background:#222;
+}
+.hidden{display:none}
+
+header{
+  padding:20px;
+  text-align:center;
+}
+main{
+  max-width:900px;
+  margin:auto;
+  padding:10px;
+}
+.card{
+  background:var(--card);
+  border:1px solid #300;
+  border-radius:16px;
+  padding:16px;
+  margin-bottom:16px;
+}
+.user-card{
+  border-bottom:1px solid #300;
+  padding:12px 0;
+}
+.user-card:last-child{border:none}
+.badge{
+  display:inline-block;
+  padding:4px 10px;
+  border-radius:20px;
+  background:#200;
+  font-size:12px;
+}
+.admin-btn{
+  position:fixed;
+  top:15px;
+  right:15px;
+  background:#200;
+  padding:10px 14px;
+  border-radius:20px;
+  font-size:13px;
+}
+canvas{width:100%;height:260px}
+</style>
+</head>
+
+<body>
+
+<!-- ACCESO -->
+<div id="lock" class="screen">
+  <div class="box">
+    <h1>EMPYRE SINGLES</h1>
+    <h2>Intercambio candente</h2>
+    <input id="accessInput" placeholder="Clave de acceso">
+    <button onclick="enter()">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+<header>
+  <h1>EMPYRE SINGLES</h1>
+  <h2>Intercambio candente</h2>
+</header>
+
+<button class="admin-btn" onclick="openAdmin()">Administración</button>
+
+<main>
+
+<div class="card" id="registerCard">
+  <h3>Tu ficha</h3>
+  <input id="userInput" placeholder="@usuario">
+  <input id="fetishInput" placeholder="Fetiche">
+  <button onclick="saveUser()">Guardar</button>
+</div>
+
+<div class="card">
+  <h3>Fichas activas</h3>
+  <div id="list"></div>
+</div>
+
+<div class="card">
+  <h3>Progreso</h3>
+  <canvas id="chart"></canvas>
+</div>
+
+</main>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPanel" class="screen hidden">
+  <div class="box">
+    <h3>Administración</h3>
+    <select id="adminTarget"></select>
+    <input id="adminCoins" placeholder="Redpoints">
+    <input id="adminPrice" placeholder="Precio fetiche (2/4/6)">
+    <button onclick="applyAdmin()">Aplicar cambios</button>
+    <button class="secondary" onclick="toggleCoins()">Mostrar / Ocultar monedas</button>
+    <input id="newKey" placeholder="Nueva clave acceso">
+    <button onclick="changeAccess()">Cambiar clave</button>
+    <button class="secondary" onclick="closeAdmin()">Cerrar</button>
+  </div>
+</div>
+
+<script>
+let ACCESS_KEY = localStorage.getItem("ACCESS_KEY") || "2025";
+const ADMIN_KEY = "0204";
+let showCoins = JSON.parse(localStorage.getItem("SHOW_COINS")) || false;
+let users = JSON.parse(localStorage.getItem("USERS")) || [];
+let currentUser = localStorage.getItem("CURRENT_USER");
+
+function enter(){
+  if(accessInput.value === ACCESS_KEY){
+    lock.classList.add("hidden");
+    app.classList.remove("hidden");
+    loadUser();
+    render();
+  }
+}
+
+function loadUser(){
+  if(currentUser){
+    const u = users.find(x=>x.user===currentUser);
+    if(u){
+      userInput.value=u.user;
+      fetishInput.value=u.fetish;
+    }
+  }
+}
+
+function saveUser(){
+  const u=userInput.value.trim();
+  const f=fetishInput.value.trim();
+  if(!u||!f) return;
+  let found = users.find(x=>x.user===u);
+  if(found){
+    found.fetish=f;
+  }else{
+    users.push({user:u,fetish:f,coins:10,price:0,history:[10],won:false});
+  }
+  currentUser=u;
+  localStorage.setItem("CURRENT_USER",u);
+  persist();
+}
+
+function render(){
+  list.innerHTML="";
+  users.forEach(x=>{
+    list.innerHTML+=`
+      <div class="user-card">
+        <strong>${x.user}</strong><br>
+        Fetiche: ${x.fetish}<br>
+        Precio: ${x.price||"—"}<br>
+        <span class="badge">Redpoints: ${showCoins?x.coins:"??"}</span>
+      </div>`;
+    if(x.coins>=20 && !x.won && x.user===currentUser){
+      x.won=true;
+      alert("Ganador. Toma captura y compártela en el grupo con administración.");
+    }
+  });
+  persist(false);
+  drawChart();
+}
+
+function persist(save=true){
+  if(save){
+    localStorage.setItem("USERS",JSON.stringify(users));
+    localStorage.setItem("SHOW_COINS",JSON.stringify(showCoins));
+  }
+  renderAdminList();
+}
+
+function openAdmin(){
+  const k=prompt("Clave administración");
+  if(k===ADMIN_KEY){
+    adminPanel.classList.remove("hidden");
+  }
+}
+
+function closeAdmin(){
+  adminPanel.classList.add("hidden");
+}
+
+function renderAdminList(){
+  adminTarget.innerHTML="";
+  users.forEach((u,i)=>{
+    adminTarget.innerHTML+=`<option value="${i}">${u.user}</option>`;
+  });
+}
+
+function applyAdmin(){
+  const i=adminTarget.value;
+  if(adminCoins.value){
+    users[i].coins=parseInt(adminCoins.value);
+    users[i].history.push(users[i].coins);
+  }
+  if(adminPrice.value){
+    users[i].price=parseInt(adminPrice.value);
+  }
+  persist();
+}
+
+function toggleCoins(){
+  showCoins=!showCoins;
+  persist();
+}
+
+function changeAccess(){
+  if(newKey.value.length===4){
+    ACCESS_KEY=newKey.value;
+    localStorage.setItem("ACCESS_KEY",ACCESS_KEY);
+  }
+}
+
+function drawChart(){
+  const c=document.getElementById("chart");
+  const ctx=c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  let sorted=[...users].sort((a,b)=>b.coins-a.coins);
+  sorted.forEach((u,idx)=>{
+    ctx.beginPath();
+    u.history.forEach((v,j)=>{
+      ctx.lineTo(j*30,250-v*8);
+    });
+    ctx.strokeStyle="#b00020";
+    ctx.stroke();
+  });
+}
+</script>
+
+</body>
+</html>
